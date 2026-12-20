@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from core.loader import load_map
-from core.models import ClaimRoute, DrawCard, GameMap, GameState
+from core.models import CardTypes, ClaimRoute, DrawCard, GameMap, GameState
 from core.rules import RuleError, apply_action, new_game
 
 rng = Random()
@@ -16,6 +16,7 @@ rng = Random()
 class ClaimRequest(BaseModel):
     player_name: str
     route_id: str
+    cards: list[CardTypes]
 
 
 class DrawRequest(BaseModel):
@@ -48,7 +49,7 @@ def post_claim(req: ClaimRequest) -> GameState:
         new_game_state = apply_action(
             store["game_state"],
             req.player_name,
-            ClaimRoute(action="claim", route_id=req.route_id),
+            ClaimRoute(action="claim", route_id=req.route_id, cards=req.cards),
             game_map,
             rng,
         )

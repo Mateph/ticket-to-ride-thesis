@@ -21,6 +21,10 @@ RULE_POINTS = {1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15, 7: 19}
 
 COLORED_TRAIN_CARD_COUNT, LOCOMOTIVE_CARD_COUNT = (12, 14)
 
+FACE_UP_SIZE = 5
+MAX_FACE_UP_LOCOMOTIVES = 2
+MAX_FACE_UP_RESETS = 3
+
 Action = ClaimRoute | DrawCard
 
 
@@ -77,7 +81,7 @@ def new_game(game_map: GameMap, player_names: list[str], rng: Random) -> GameSta
         discard_pile=[],
         draws_this_turn=0,
     )
-    _draw_to_face_up(state, rng)
+    _fill_face_up(state, rng)
     return state
 
 
@@ -99,12 +103,32 @@ def _draw_card_from_deck(state: GameState, rng: Random) -> CardTypes:
         rng.shuffle(state.deck)
     return state.deck.pop()
 
-def _draw_to_face_up(state: GameState, rng: Random) -> None:
-    while len(state.face_up) < 5:
-        state.face_up.append(_draw_card_from_deck(state, rng))
-        if state.face_up.count(CardType.LOCOMOTIVE) >= 3:
-            state.discard_pile.extend(state.face_up)
-            state.face_up.clear()
+
+def _can_draw(state: GameState) -> bool:
+    return bool(state.deck or state.discard_pile)
+
+
+def _fill_face_up(state: GameState, rng: Random) -> None:
+    resets = 0
+    while True:
+        while len(state.face_up) < FACE_UP_SIZE and _can_draw(state):
+            state.face_up.append(_draw_card_from_deck(state, rng))
+
+        too_many_locomotives = (
+            state.face_up.count(CardType.LOCOMOTIVE) > MAX_FACE_UP_LOCOMOTIVES
+        )
+        if not too_many_locomotives or resets >= MAX_FACE_UP_RESETS:
+            return
+
+        state.discard_pile.extend(state.face_up)
+        state.face_up.clear()
+        resets += 1
+
+
+def _refill_face_up_slot(state: GameState, index: int, rng: Random) -> None:
+    if _can_draw(state):
+        state.face_up.insert(index, _draw_card_from_deck(state, rng))
+    _fill_face_up(state, rng)
 
 
 def _validate_claim_payment(
@@ -166,13 +190,12 @@ def _claim_route(
     if state.players[player_index].trains_left < route.length:
         raise RuleError("Not enough trains for this action")
 
+    _validate_claim_payment(route, action.cards, player_hand)
     new_state = state.model_copy(deep=True)
     new_state.route_owners[route.id] = player_name
 
-    _validate_claim_payment(route, action.cards, player_hand)
     for card in action.cards:
         new_state.players[player_index].hand.remove(card)
-        new_state.discard_pile.extend(action.cards)
 
     new_state.discard_pile.extend(action.cards)
 
@@ -200,13 +223,13 @@ def _draw_card(
     drawn_card = None
 
     match action.card_index:
-        case None:
-            drawn_card = _draw_card_from_deck(new_state)
+        case None:  # draw from deck
+            drawn_card = _draw_card_from_deck(new_state, rng)
             draws_this_turn = 1
         case index if 0 <= index < len(new_state.face_up):
 
             drawn_card = new_state.face_up.pop(index)
-            _draw_to_face_up(new_state, rng)
+            _refill_face_up_slot(new_state, index, rng)
             match drawn_card:
                 case CardType.LOCOMOTIVE:
                     if new_state.draws_this_turn != 0:

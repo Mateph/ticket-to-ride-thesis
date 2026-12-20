@@ -141,9 +141,7 @@ class GameState(BaseModel):
 class ClaimRoute(BaseModel):
     action: Literal["claim"]
     route_id: str
-    cards: list[CardTypes] | None = (
-        None  # Optional, can be inferred from hand and route
-    )
+    cards: list[CardTypes]
 
 
 class DrawCard(BaseModel):
