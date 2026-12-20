@@ -1,3 +1,4 @@
+from enum import StrEnum
 from typing import Literal, Self
 
 from pydantic import BaseModel, StrictInt, model_validator
@@ -7,6 +8,24 @@ ALLOWED_ROUTE_TYPES = {"normal", "tunnel", "ferry"}
 
 MAX_ROUTE_LENGTH = 7
 ALLOWED_ROUTE_LENGTHS = {i for i in range(1, MAX_ROUTE_LENGTH + 1)}
+
+class CardColor(StrEnum):
+    RED = "red"
+    WHITE = "white"
+    GREEN = "green"
+    GRAY = "gray"
+    BLACK = "black"
+    YELLOW = "yellow"
+    PURPLE = "purple"
+    PINK = "pink"
+
+
+class CardType(StrEnum):
+    LOCOMOTIVE = "locomotive"
+
+
+CardTypes = CardColor | CardType
+
 # region map
 
 
@@ -101,12 +120,17 @@ class PlayerState(BaseModel):
     name: str
     trains_left: StrictInt
     score: StrictInt
+    hand: list[CardTypes]  # Color
 
 
 class GameState(BaseModel):
     players: list[PlayerState]
     route_owners: dict[str, str | None]  # Route,Owner
     current_player_index: int
+    deck: list[CardTypes]
+    face_up: list[CardTypes]
+    discard_pile: list[CardTypes]
+    draws_this_turn: Literal[0, 1, 2]  # 0,1,2
 
 
 # endregion
@@ -117,6 +141,11 @@ class GameState(BaseModel):
 class ClaimRoute(BaseModel):
     action: Literal["claim"]
     route_id: str
+
+
+class DrawCard(BaseModel):
+    action: Literal["draw"]
+    card_index: StrictInt | None = None  # 0-4 for face up, None for deck
 
 
 # endregion

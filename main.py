@@ -6,13 +6,18 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from core.loader import load_map
-from core.models import ClaimRoute, GameMap, GameState
+from core.models import ClaimRoute, DrawCard, GameMap, GameState
 from core.rules import RuleError, apply_action, new_game
 
 
 class ClaimRequest(BaseModel):
     player_name: str
     route_id: str
+
+
+class DrawRequest(BaseModel):
+    player_name: str
+    card_index: int | None = None  # 0-4 for face up, None for deck
 
 
 app = FastAPI()
@@ -41,6 +46,22 @@ def post_claim(req: ClaimRequest) -> GameState:
             store["game_state"],
             req.player_name,
             ClaimRoute(action="claim", route_id=req.route_id),
+            game_map,
+        )
+    except RuleError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    store["game_state"] = new_game_state
+    return new_game_state
+
+
+@app.post("/api/draw")
+def post_draw(req: DrawRequest) -> GameState:
+
+    try:
+        new_game_state = apply_action(
+            store["game_state"],
+            req.player_name,
+            DrawCard(action="draw", card_index=req.card_index),
             game_map,
         )
     except RuleError as e:
