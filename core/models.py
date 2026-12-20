@@ -9,11 +9,11 @@ ALLOWED_ROUTE_TYPES = {"normal", "tunnel", "ferry"}
 MAX_ROUTE_LENGTH = 7
 ALLOWED_ROUTE_LENGTHS = {i for i in range(1, MAX_ROUTE_LENGTH + 1)}
 
+
 class CardColor(StrEnum):
     RED = "red"
     WHITE = "white"
     GREEN = "green"
-    GRAY = "gray"
     BLACK = "black"
     YELLOW = "yellow"
     PURPLE = "purple"
@@ -141,6 +141,9 @@ class GameState(BaseModel):
 class ClaimRoute(BaseModel):
     action: Literal["claim"]
     route_id: str
+    cards: list[CardTypes] | None = (
+        None  # Optional, can be inferred from hand and route
+    )
 
 
 class DrawCard(BaseModel):

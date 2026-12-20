@@ -1,4 +1,5 @@
 from pathlib import Path
+from random import Random
 
 import pytest
 
@@ -14,10 +15,17 @@ def game_map() -> GameMap:
 
 
 @pytest.fixture
-def state(game_map) -> GameState:
-    return new_game(game_map=game_map, player_names=["apple", "pear"])
+def rng() -> Random:
+    return Random(42)
 
 
 @pytest.fixture
-def reset_game_state(game_map):
-    store["game_state"] = new_game(game_map=game_map, player_names=["apple", "pear"])
+def state(game_map, rng) -> GameState:
+    return new_game(game_map=game_map, player_names=["apple", "pear"], rng=rng)
+
+
+@pytest.fixture
+def reset_game_state(game_map, rng):
+    store["game_state"] = new_game(
+        game_map=game_map, player_names=["apple", "pear"], rng=rng
+    )

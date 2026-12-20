@@ -1,5 +1,5 @@
 from collections import Counter
-from random import Random, shuffle
+from random import Random
 
 from core.errors import LocomotiveAsSecondCardError, RuleError
 from core.models import (
@@ -47,60 +47,92 @@ def find_player_index(state: GameState, player_name: str) -> int | None:
 # region actions
 
 
-def new_game(
-    game_map: GameMap, player_names: list[str], seed: int | None = None
-) -> GameState:
+def new_game(game_map: GameMap, player_names: list[str], rng: Random) -> GameState:
     if len(player_names) < MIN_PLAYERS:
         raise RuleError(f"At least {MIN_PLAYERS} players are needed for game start")
 
     if len(set(player_names)) != len(player_names):
         raise RuleError("All player names must be unique")
 
-    deck = create_initial_deck(Random(seed) if seed is not None else None)
-    face_up = [deck.pop() for _ in range(5)]
+    deck = _create_initial_deck(rng)
+
     players = [
-        PlayerState(name=name, trains_left=STARTING_TRAINS, score=0, hand=[])
+        PlayerState(
+            name=name,
+            trains_left=STARTING_TRAINS,
+            score=0,
+            hand=[deck.pop() for _ in range(4)],
+        )
         for name in player_names
     ]
+
     route_owners = {route.id: None for route in game_map.routes}
 
-    return GameState(
+    state = GameState(
         players=players,
         route_owners=route_owners,
         current_player_index=0,
         deck=deck,
-        face_up=face_up,
+        face_up=[],
         discard_pile=[],
         draws_this_turn=0,
     )
+    _draw_to_face_up(state, rng)
+    return state
 
 
-def create_initial_deck(rng: Random | None) -> list[CardTypes]:
+def _create_initial_deck(rng: Random) -> list[CardTypes]:
     deck: list[CardTypes] = [
         color for color in CardColor for _ in range(COLORED_TRAIN_CARD_COUNT)
     ]
     deck.extend([CardType.LOCOMOTIVE] * LOCOMOTIVE_CARD_COUNT)
-    rng.shuffle(deck) if rng else shuffle(deck)
-
+    rng.shuffle(deck)
     return deck
 
 
-def _draw_card_from_deck(state: GameState) -> CardTypes:
+def _draw_card_from_deck(state: GameState, rng: Random) -> CardTypes:
     if not state.deck:
-        raise RuleError("Deck is empty")
-
+        if not state.discard_pile:
+            raise RuleError("No cards left to draw")
+        state.deck = state.discard_pile
+        state.discard_pile = []
+        rng.shuffle(state.deck)
     return state.deck.pop()
+
+def _draw_to_face_up(state: GameState, rng: Random) -> None:
+    while len(state.face_up) < 5:
+        state.face_up.append(_draw_card_from_deck(state, rng))
+        if state.face_up.count(CardType.LOCOMOTIVE) >= 3:
+            state.discard_pile.extend(state.face_up)
+            state.face_up.clear()
+
+
+def _validate_claim_payment(
+    route: Route, cards: list[CardTypes], hand: list[CardTypes]
+) -> None:
+    if len(cards) != route.length:
+        raise RuleError("Number of cards must match route length")
+
+    colors = {color for color in cards if color != CardType.LOCOMOTIVE}
+    if len(colors) > 1:
+        raise RuleError("Cards must be of one color (plus locomotives)")
+
+    if route.color != "gray" and colors and colors != {CardColor(route.color)}:
+        raise RuleError("Cards do not match route color")
+
+    if Counter(cards) - Counter(hand):  # ami a kézben nincs meg
+        raise RuleError("Player does not have these cards")
 
 
 def apply_action(
-    state: GameState, player_name: str, action: Action, game_map: GameMap
+    state: GameState, player_name: str, action: Action, game_map: GameMap, rng: Random
 ) -> GameState:
     match action:
         case ClaimRoute():
             return _claim_route(state, player_name, action, game_map)
 
         case DrawCard():
-            return _draw_card(state, player_name, action)
+            return _draw_card(state, player_name, action, rng)
 
         case _:
             raise RuleError("Unknown action")
@@ -130,36 +162,21 @@ def _claim_route(
         raise RuleError("Route is already claimed")
 
     player_hand = state.players[player_index].hand
-    best_cards_to_use = {
-        card: count
-        for card, count in Counter(player_hand).items()
-        if card == CardColor(route.color) or card == CardType.LOCOMOTIVE
-    }
-
-    if sum(best_cards_to_use.values()) < route.length:
-        raise RuleError("Not required cards for this action")
 
     if state.players[player_index].trains_left < route.length:
         raise RuleError("Not enough trains for this action")
 
     new_state = state.model_copy(deep=True)
     new_state.route_owners[route.id] = player_name
-    new_state.players[player_index].trains_left -= route.length
-    if sum(best_cards_to_use[CardColor(route.color)]) < route.length:
-        locomotives_needed = route.length - sum(
-            best_cards_to_use[CardColor(route.color)]
-        )
-    else:
-        locomotives_needed = 0
-    removed_cards = []
-    for _ in range(locomotives_needed):
-        new_state.players[player_index].hand.remove(CardType.LOCOMOTIVE)
-        removed_cards.append(CardType.LOCOMOTIVE)
-    for _ in range(route.length - locomotives_needed):
-        new_state.players[player_index].hand.remove(CardColor(route.color))
-        removed_cards.append(CardColor(route.color))
 
-    new_state.discard_pile.extend(removed_cards)
+    _validate_claim_payment(route, action.cards, player_hand)
+    for card in action.cards:
+        new_state.players[player_index].hand.remove(card)
+        new_state.discard_pile.extend(action.cards)
+
+    new_state.discard_pile.extend(action.cards)
+
+    new_state.players[player_index].trains_left -= route.length
 
     new_state.players[player_index].score += RULE_POINTS[route.length]
     new_state.current_player_index = (state.current_player_index + 1) % len(
@@ -169,7 +186,9 @@ def _claim_route(
     return new_state
 
 
-def _draw_card(state: GameState, player_name: str, action: Action) -> GameState:
+def _draw_card(
+    state: GameState, player_name: str, action: Action, rng: Random
+) -> GameState:
     player_index = find_player_index(state, player_name)
 
     if player_index is None:
@@ -183,16 +202,22 @@ def _draw_card(state: GameState, player_name: str, action: Action) -> GameState:
     match action.card_index:
         case None:
             drawn_card = _draw_card_from_deck(new_state)
+            draws_this_turn = 1
         case index if 0 <= index < len(new_state.face_up):
 
             drawn_card = new_state.face_up.pop(index)
+            _draw_to_face_up(new_state, rng)
             match drawn_card:
                 case CardType.LOCOMOTIVE:
                     if new_state.draws_this_turn != 0:
-                        raise LocomotiveAsSecondCardError
+                        raise LocomotiveAsSecondCardError(
+                            "Cannot draw a locomotive as the second card"
+                        )
                     draws_this_turn = 2
                 case _:
                     draws_this_turn = 1
+        case _:
+            raise RuleError("Invalid card index")
     new_state.players[player_index].hand.append(drawn_card)
     new_state.draws_this_turn += draws_this_turn
 

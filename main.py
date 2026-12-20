@@ -1,4 +1,5 @@
 from pathlib import Path
+from random import Random
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -8,6 +9,8 @@ from pydantic import BaseModel
 from core.loader import load_map
 from core.models import ClaimRoute, DrawCard, GameMap, GameState
 from core.rules import RuleError, apply_action, new_game
+
+rng = Random()
 
 
 class ClaimRequest(BaseModel):
@@ -25,7 +28,7 @@ game_map = load_map()
 
 PLAYERS = ["apple", "pear"]
 
-store = {"game_state": new_game(game_map, PLAYERS)}
+store = {"game_state": new_game(game_map, PLAYERS, rng)}
 
 
 @app.get("/api/map")
@@ -47,6 +50,7 @@ def post_claim(req: ClaimRequest) -> GameState:
             req.player_name,
             ClaimRoute(action="claim", route_id=req.route_id),
             game_map,
+            rng,
         )
     except RuleError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -63,6 +67,7 @@ def post_draw(req: DrawRequest) -> GameState:
             req.player_name,
             DrawCard(action="draw", card_index=req.card_index),
             game_map,
+            rng,
         )
     except RuleError as e:
         raise HTTPException(status_code=400, detail=str(e))
