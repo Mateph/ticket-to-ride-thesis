@@ -152,6 +152,11 @@ def _validate_claim_payment(
     if route.color != "gray" and colors and colors != {CardColor(route.color)}:
         raise RuleError("Cards do not match route color")
 
+    locomotive_count = cards.count(CardType.LOCOMOTIVE)
+    normal_card_count = len(cards) - locomotive_count
+    if locomotive_count > normal_card_count:
+        raise RuleError("Too many locomotives for this route")
+
     if Counter(cards) - Counter(hand):  # ami a kézben nincs meg
         raise RuleError("Player does not have these cards")
 

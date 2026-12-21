@@ -347,34 +347,44 @@ class TestClaimPayment:
             state,
             rng,
             "vie-ber-1",
-            [GREEN, LOCOMOTIVE, LOCOMOTIVE],
-            [GREEN, LOCOMOTIVE, LOCOMOTIVE],
+            [GREEN, GREEN, LOCOMOTIVE],
+            [GREEN, GREEN, LOCOMOTIVE],
         )
         assert new_state.route_owners["vie-ber-1"] == "apple"
         assert new_state.players[0].hand == []
 
     def test_only_locomotives(self, game_map, state, rng):
-        new_state = self.claim(
-            game_map,
-            state,
-            rng,
-            "bud-vie-1",
-            [LOCOMOTIVE, LOCOMOTIVE],
-            [LOCOMOTIVE, LOCOMOTIVE],
-        )
-        assert new_state.route_owners["bud-vie-1"] == "apple"
+        with pytest.raises(RuleError, match="Too many locomotives"):
+            self.claim(
+                game_map,
+                state,
+                rng,
+                "bud-vie-1",
+                [LOCOMOTIVE, LOCOMOTIVE],
+                [LOCOMOTIVE, LOCOMOTIVE],
+            )
+
+    def test_more_locomotives_than_normal_cards(self, game_map, state, rng):
+        with pytest.raises(RuleError, match="Too many locomotives"):
+            self.claim(
+                game_map,
+                state,
+                rng,
+                "vie-ber-1",
+                [GREEN, LOCOMOTIVE, LOCOMOTIVE],
+                [GREEN, LOCOMOTIVE, LOCOMOTIVE],
+            )
 
     @pytest.mark.parametrize(
         "cards",
         [
             [RED, RED, RED],
             [GREEN, GREEN, LOCOMOTIVE],
-            [YELLOW, LOCOMOTIVE, LOCOMOTIVE],
-            [LOCOMOTIVE, LOCOMOTIVE, LOCOMOTIVE],
+            [YELLOW, YELLOW, LOCOMOTIVE],
         ],
     )
     def test_gray_route_any_single_color(self, game_map, state, rng, cards):
-        hand = [RED] * 3 + [GREEN] * 2 + [YELLOW] + [LOCOMOTIVE] * 3
+        hand = [RED] * 3 + [GREEN] * 2 + [YELLOW] * 2 + [LOCOMOTIVE] * 3
         new_state = self.claim(game_map, state, rng, "vie-ber-2", hand, cards)
 
         assert new_state.route_owners["vie-ber-2"] == "apple"
