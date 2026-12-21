@@ -1,6 +1,6 @@
 :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
 body { margin: 0; }
-/* --- minimal game UI --- */
+
 .game { max-width: 900px; margin: 0 auto; padding: 1rem; }
 .error { color: #c0392b; font-weight: bold; }
 .card-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }

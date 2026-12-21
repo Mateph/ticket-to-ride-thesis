@@ -1,17 +1,15 @@
-import { countCards } from "../cards";
 import Card from "./Card";
 
-const Hand = ([hand]) => {
-  const counts = countCards(hand);
-
+const Hand = ({ hand }) => {
   if (hand.length === 0) {
     return <p>No cards in hand.</p>;
   }
 
+  
   return (
     <div className="card-row">
-      {Object.entries(counts).map(([color, count]) => (
-        <Card key={color} color={color} />
+      {hand.toSorted().map((color, index) => (
+        <Card key={index} color={color} />
       ))}
     </div>
   );

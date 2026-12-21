@@ -1,47 +1,36 @@
+
 import { useState } from "react";
-import { LOCOMOTIVE, countCards } from "../cards";
+import { LOCOMOTIVE } from "../cards";
 
 const RouteRow = ({ route, owner, hand, canClaim, onClaim }) => {
-  const counts = countCards(hand);
-  const isGray = route.color === "gray";
-
-  // Colors the player could pay with on a gray route
-  const handColors = Object.keys(counts).filter((c) => c !== LOCOMOTIVE);
-
-  // Local state of this row: which color and how many locomotives to use
   const [chosenColor, setChosenColor] = useState("");
   const [locomotives, setLocomotives] = useState(0);
 
-  // Colored route: the color is fixed. Gray route: the chosen one, or the
-  // first color in hand if nothing (or a color no longer in hand) was chosen
+  const isGray = route.color === "gray";
+  const handColors = [...new Set(hand)].filter((card) => card !== LOCOMOTIVE);
   const color = isGray
-    ? handColors.includes(chosenColor)
-      ? chosenColor
-      : handColors[0]
+    ? handColors.includes(chosenColor) ? chosenColor : handColors[0]
     : route.color;
-  const maxLocomotives = Math.min(counts[LOCOMOTIVE] ?? 0, route.length);
 
-
-  const locos = Math.max(0, Math.min(locomotives, route.length));
-  const cards = [
-    ...Array(route.length - locos).fill(color),
-    ...Array(locos).fill(LOCOMOTIVE),
-  ];
+  const claim = () => {
+    const locos = Math.min(locomotives, route.length);
+    const cards = [
+      ...Array(route.length - locos).fill(color),
+      ...Array(locos).fill(LOCOMOTIVE),
+    ];
+    onClaim(route.id, cards);
+  };
 
   return (
     <li>
       <span className={`card card-${route.color}`}>{route.color}</span>{" "}
       {route.a} – {route.b} ({route.length})
       {owner ? (
-        <> – owned by: {owner}</>
+        <> – owned by {owner}</>
       ) : (
         <>
           {isGray && (
-            <select
-              value={color ?? ""}
-              onChange={(e) => setChosenColor(e.target.value)}
-            >
-              {handColors.length === 0 && <option value="">nincs szín</option>}
+            <select value={color ?? ""} onChange={(e) => setChosenColor(e.target.value)}>
               {handColors.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -50,21 +39,17 @@ const RouteRow = ({ route, owner, hand, canClaim, onClaim }) => {
             </select>
           )}
           <label>
-            {" "}mozdony:{" "}
+            {" "}locomotives:{" "}
             <input
               type="number"
               min={0}
-              max={maxLocomotives}
+              max={route.length}
               value={locomotives}
-              onChange={(e) => setLocomotives(Number(e.target.value))}
+              onChange={(e) => setLocomotives(Math.max(0, Number(e.target.value)))}
             />
           </label>
-          <button
-            type="button"
-            disabled={!canClaim}
-            onClick={() => onClaim(route.id, cards)}
-          >
-            Foglalás
+          <button type="button" disabled={!canClaim} onClick={claim}>
+            Claim
           </button>
         </>
       )}
