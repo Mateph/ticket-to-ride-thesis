@@ -14,7 +14,11 @@ from core.models import (
     Route,
 )
 
+# region constants
+
 STARTING_TRAINS = 5
+STARTING_HAND_SIZE = 4
+
 MIN_PLAYERS, MAX_PLAYERS = 2, 5
 
 RULE_POINTS = {1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15, 7: 19}
@@ -24,6 +28,10 @@ COLORED_TRAIN_CARD_COUNT, LOCOMOTIVE_CARD_COUNT = (12, 14)
 FACE_UP_SIZE = 5
 MAX_FACE_UP_LOCOMOTIVES = 2
 MAX_FACE_UP_RESETS = 3
+
+TOTAL_CARDS = len(CardColor) * COLORED_TRAIN_CARD_COUNT + LOCOMOTIVE_CARD_COUNT
+
+# endregion
 
 Action = ClaimRoute | DrawCard
 
@@ -65,7 +73,7 @@ def new_game(game_map: GameMap, player_names: list[str], rng: Random) -> GameSta
             name=name,
             trains_left=STARTING_TRAINS,
             score=0,
-            hand=[deck.pop() for _ in range(4)],
+            hand=[deck.pop() for _ in range(STARTING_HAND_SIZE)],
         )
         for name in player_names
     ]
