@@ -19,6 +19,8 @@ from core.models import (
 STARTING_TRAINS = 5
 STARTING_HAND_SIZE = 4
 
+LIMIT_LOCOMOTIVES = True
+
 MIN_PLAYERS, MAX_PLAYERS = 2, 5
 
 RULE_POINTS = {1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15, 7: 19}
@@ -152,10 +154,11 @@ def _validate_claim_payment(
     if route.color != "gray" and colors and colors != {CardColor(route.color)}:
         raise RuleError("Cards do not match route color")
 
-    locomotive_count = cards.count(CardType.LOCOMOTIVE)
-    normal_card_count = len(cards) - locomotive_count
-    if locomotive_count > normal_card_count:
-        raise RuleError("Too many locomotives for this route")
+    if LIMIT_LOCOMOTIVES:
+        locomotive_count = cards.count(CardType.LOCOMOTIVE)
+        normal_card_count = len(cards) - locomotive_count
+        if locomotive_count > normal_card_count:
+            raise RuleError("Too many locomotives for this route")
 
     if Counter(cards) - Counter(hand):  # ami a kézben nincs meg
         raise RuleError("Player does not have these cards")

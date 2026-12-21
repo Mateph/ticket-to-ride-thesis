@@ -1,34 +1,15 @@
+
 import { useEffect, useState } from "react";
 import api from "../api";
+import CardRow from "./CardRow";
+import Hand from "./Hand";
+import RouteRow from "./RouteRow";
 
 const Game = () => {
   const [gameMap, setGameMap] = useState(null);
   const [game, setGame] = useState(null);
   const [loadError, setLoadError] = useState("");
-
-  const [gameError, setError] = useState("");
-
-  const fetchGame = async () => {
-    try {
-      const response = await api.get("/state");
-      setGame(response.data);
-    } catch (error) {
-      console.error("Error fetching game state", error);
-      setLoadError("Failed to load the game state.");
-    }
-  };
-
-  const claimRoute = async (playerName, routeID) => {
-    try {
-      await api.post("/claim", { player_name: playerName, route_id: routeID });
-      fetchGame();
-
-      setError("");
-    } catch (error) {
-      console.error("Error claiming route", error);
-      setError(error.response?.data?.detail ?? "Unknown error");
-    }
-  };
+  const [gameError, setGameError] = useState("");
 
   useEffect(() => {
     api
@@ -48,46 +29,69 @@ const Game = () => {
       });
   }, []);
 
+  // Every action returns the new GameState, so we can use it directly
+  const sendAction = async (path, body) => {
+    try {
+      const response = await api.post(path, body);
+      setGame(response.data);
+      setGameError("");
+    } catch (error) {
+      console.error(`Error on ${path}`, error);
+      setGameError(error.response?.data?.detail ?? "Unknown error");
+    }
+  };
+
   if (loadError) {
-    return (
-      <div>
-        <h2>Route list</h2>
-        <p>{loadError}</p>
-      </div>
-    );
+    return <p>{loadError}</p>;
   }
 
   if (game === null || gameMap === null) {
-    return (
-      <div>
-        <h2>Route list</h2>
-        <p>Loading...</p>
-      </div>
-    );
+    return <p>Loading...</p>;
   }
 
-  const { routes } = gameMap;
+  // No login yet: the UI always acts as the current player (hot seat)
+  const currentPlayer = game.players[game.current_player_index];
+
+  const drawCard = (cardIndex) =>
+    sendAction("/draw", { player_name: currentPlayer.name, card_index: cardIndex });
+
+  const claimRoute = (routeId, cards) =>
+    sendAction("/claim", {
+      player_name: currentPlayer.name,
+      route_id: routeId,
+      cards,
+    });
 
   return (
-    <div>
-      <h2>Route list</h2>
-      <p>{gameError}</p>
-      <ul>
-        {routes.map((route) => (
-          <li key={route.id}>
-            {route.id} Owned by: {game.route_owners[route.id]}
-            <button
-              type="button"
-              onClick={() =>
-                claimRoute(
-                  game.players[game.current_player_index].name,
-                  route.id,
-                )
-              }
-            >
-              Claim
-            </button>
-          </li>
+    <div className="game">
+
+      <p>
+        <b>{currentPlayer.name}</b> következik
+        {game.draws_this_turn === 1 && " – még egy lapot húzhat"}
+      </p>
+      {gameError && <p className="error">{gameError}</p>}
+
+      <h3>Felcsapott lapok</h3>
+      <CardRow
+        faceUp={game.face_up}
+        deckSize={game.deck.length}
+        onDraw={drawCard}
+      />
+
+      <h3>{currentPlayer.name} kezében</h3>
+      <Hand hand={currentPlayer.hand} />
+
+      <h3>Routes</h3>
+      <ul className="routes">
+        {gameMap.routes.map((route) => (
+          <RouteRow
+            key={route.id}
+            route={route}
+            owner={game.route_owners[route.id]}
+            hand={currentPlayer.hand}
+            canClaim={game.draws_this_turn === 0}
+            onClaim={claimRoute}
+          />
         ))}
       </ul>
     </div>

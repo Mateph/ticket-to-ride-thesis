@@ -1,2 +1,29 @@
 :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
 body { margin: 0; }
+/* --- minimal game UI --- */
+.game { max-width: 900px; margin: 0 auto; padding: 1rem; }
+.error { color: #c0392b; font-weight: bold; }
+.card-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.card-row button { padding: 0.25rem; }
+.card {
+  display: inline-block; min-width: 4.5rem; padding: 0.3rem 0.5rem;
+  border-radius: 6px; border: 1px solid #555; text-align: center;
+  font-size: 0.85rem; color: #fff; text-shadow: 0 0 2px #000;
+}
+.card-red { background: #d63031; }
+.card-white { background: #f5f5f5; color: #222; text-shadow: none; }
+.card-green { background: #27ae60; }
+.card-black { background: #2d3436; }
+.card-yellow { background: #f1c40f; color: #222; text-shadow: none; }
+.card-purple { background: #8e44ad; }
+.card-pink { background: #fd79a8; }
+.card-gray { background: #95a5a6; }
+.card-locomotive {
+  background: linear-gradient(90deg, #d63031, #f1c40f, #27ae60, #0984e3, #8e44ad);
+}
+.routes { list-style: none; padding: 0; }
+.routes li { padding: 0.3rem 0; }
+.routes input { width: 3rem; }
+.players { border-collapse: collapse; margin-bottom: 1rem; }
+.players th, .players td { padding: 0.2rem 0.8rem; border-bottom: 1px solid #8884; }
+.players tr.current { font-weight: bold; background: #f1c40f33; }
